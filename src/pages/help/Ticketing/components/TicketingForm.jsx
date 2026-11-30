@@ -49,9 +49,14 @@ export default function TicketingForm({
             ...defaultValues,
         } : generateDefaultValues(),
     })
+    const user = useAuthStore(state => state.user)
     const { showConfirmationModal } = useConfirmationModal()
     const { options: typeOptions, loading: enquiryTypesLoading } = useFetchOptions(getEnquiryTypes, {
-        transform: (list) => list.map(item => ({ ...item, description: item?.description?.replace('_', ' ') }))
+        transform: (list) => {
+            return list
+                .filter(item => user?.employeeInfo?.account?.id == 7 || item.id !== 14)
+                .map(item => ({ ...item, description: item?.description?.replace('_', ' ') }))
+        }
     })
     const { options: logTypeOptions, loading: logTypesLoading } = useFetchOptions(getLogTypes, {
         valueKey: 'code',
@@ -63,7 +68,6 @@ export default function TicketingForm({
     const watchedAmendDate = watch('amendDate')
     const isTimeAmendment = watchedTicketType == TIME_AMENDMENT_ENQUIRY_TYPE_ID
     const isCheckInLogType = isTimeAmendment && watchedLogType == 'I'
-    const user = useAuthStore(state => state.user)
     const addNotification = useNotificationStore((state) => state.addNotification)
 
     // States

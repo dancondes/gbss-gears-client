@@ -1,11 +1,20 @@
 import React, { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
-import { Navigate, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/store'
 import { syncAuthFromStorage } from '@/store/auth-store'
 import { AUTH_STORAGE_KEY } from '@/utilities/auth-storage'
 import { isTokenExpired } from '@/utilities/jwt-utils'
 import Spinner from './Spinner'
+
+function getGuestRedirectPath(from) {
+    const pathname = from?.pathname
+    if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) {
+        return '/'
+    }
+
+    return `${pathname}${from.search || ''}${from.hash || ''}`
+}
 
 function GuestRoute({ children }) {
     const token = useAuthStore((state) => state.token)
@@ -61,12 +70,18 @@ function GuestRoute({ children }) {
         }
     }, [isInitialized, token])
 
+    useEffect(function () {
+        if (isInitialized && hasValidToken) {
+            window.location.replace(getGuestRedirectPath(location.state?.from))
+        }
+    }, [isInitialized, hasValidToken, location.state])
+
     if (!isInitialized) {
         return <Spinner />
     }
 
     if (hasValidToken) {
-        return <Navigate to={location.state?.from || '/'} replace />
+        return <Spinner />
     }
 
     return children

@@ -48,6 +48,22 @@ export function getCurrentTime(includeSeconds = false) {
 }
 
 /**
+ * Parses a date string into a Date, ignoring the device timezone.
+ * - Strings with Z or an offset are real instants and parsed as-is.
+ * - Strings without one (date-only, or datetime with no offset) are treated as Manila wall-clock time.
+ */
+function parseAsManila(dateString) {
+    const str = String(dateString).trim().replace(/\//g, '-').replace(' ', 'T')
+
+    const hasTimezone = /(Z|[+-]\d{2}:?\d{2})$/i.test(str)
+    if (hasTimezone) return new Date(str)
+
+    // Date-only -> add midnight
+    const withTime = /T/.test(str) ? str : `${str}T00:00:00`
+    return new Date(`${withTime}+08:00`)
+}
+
+/**
  * Format date string (YYYY/MM/DD or ISO 8601) to the specified format.
  * Always interprets the timestamp in Manila time (Asia/Manila, UTC+8).
  * @param {string} dateString - Date string (e.g. "2026-05-22" or "2026-05-22T01:14:47+00:00")
@@ -57,7 +73,7 @@ export function getCurrentTime(includeSeconds = false) {
 export function formatDate(dateString, format = 'DD/MM/YYYY') {
     if (!dateString) return '-'
 
-    const date = new Date(dateString)
+    const date = parseAsManila(dateString)
     if (isNaN(date.getTime())) return '-'
 
     const { year, month, day } = getManilaDateParts(date)
@@ -126,7 +142,7 @@ export function formatTime(timeString) {
 export function formatDateTime(dateTimeString) {
     if (!dateTimeString) return '-'
 
-    const date = new Date(dateTimeString)
+    const date = parseAsManila(dateTimeString)
     if (isNaN(date.getTime())) return '-'
 
     const { year, month, day, hours, minutes } = getManilaDateParts(date)

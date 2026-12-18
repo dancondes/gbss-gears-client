@@ -5,6 +5,48 @@ import { jwtDecode } from 'jwt-decode'
  * Helper functions for decoding and parsing JWT tokens
  */
 
+const MANILA_TIME_ZONE = 'Asia/Manila'
+const MANILA_TIME_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+    timeZone: MANILA_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+})
+
+function getManilaDateParts(timestamp) {
+    const formattedParts = MANILA_TIME_FORMATTER.formatToParts(new Date(timestamp))
+    const parts = {}
+
+    for (const part of formattedParts) {
+        parts[part.type] = part.value
+    }
+
+    return {
+        year: parseInt(parts.year, 10),
+        month: parseInt(parts.month, 10),
+        day: parseInt(parts.day, 10),
+        hours: parseInt(parts.hour, 10),
+        minutes: parseInt(parts.minute, 10),
+        seconds: parseInt(parts.second, 10),
+    }
+}
+
+function getManilaTimestamp(timestamp) {
+    const dateParts = getManilaDateParts(timestamp)
+    return Date.UTC(
+        dateParts.year,
+        dateParts.month - 1,
+        dateParts.day,
+        dateParts.hours,
+        dateParts.minutes,
+        dateParts.seconds
+    )
+}
+
 /**
  * Decode JWT token without verification (client-side only)
  * Note: This does NOT verify the signature - only decodes the payload
@@ -57,9 +99,10 @@ export function getTokenExpiration(token) {
 export function isTokenExpired(token) {
     const expirationTime = getTokenExpiration(token)
     if (!expirationTime) return true
-    const currentTime = Date.now()
+    const currentManilaTime = getManilaTimestamp(Date.now())
+    const expirationManilaTime = getManilaTimestamp(expirationTime)
 
-    return currentTime > expirationTime
+    return currentManilaTime > expirationManilaTime
 }
 
 /**
@@ -74,10 +117,11 @@ export function shouldRefreshToken(token) {
     if (!expirationTime) return true
     
     // Refresh if less than 5 minutes remaining
-    const currentTime = Date.now()
+    const currentManilaTime = getManilaTimestamp(Date.now())
+    const expirationManilaTime = getManilaTimestamp(expirationTime)
     const fiveMinutes = 5 * 60 * 1000
 
-    return ((expirationTime - currentTime) < fiveMinutes) && !isTokenExpired(token)
+    return ((expirationManilaTime - currentManilaTime) < fiveMinutes) && !isTokenExpired(token)
 }
 
 /**
@@ -91,9 +135,9 @@ export function getTimeUntilExpiration(token) {
 
     if (!expirationTime) return 0
 
-    const currentTime = Date.now()
-
-    const timeRemaining = expirationTime - currentTime
+    const currentManilaTime = getManilaTimestamp(Date.now())
+    const expirationManilaTime = getManilaTimestamp(expirationTime)
+    const timeRemaining = expirationManilaTime - currentManilaTime
 
     return timeRemaining > 0 ? timeRemaining : 0
 }
@@ -117,12 +161,10 @@ export function isTokenExpiredOnPreviousDate(token) {
     const expirationTime = getTokenExpiration(token)
     if (!expirationTime) return true
 
-    const expirationDate = new Date(expirationTime)
-    const today = new Date()
+    const expirationDate = getManilaDateParts(expirationTime)
+    const today = getManilaDateParts(Date.now())
+    const expirationDateValue = Date.UTC(expirationDate.year, expirationDate.month - 1, expirationDate.day)
+    const todayDateValue = Date.UTC(today.year, today.month - 1, today.day)
 
-    // Zero out the time portion so we're comparing dates only
-    expirationDate.setHours(0, 0, 0, 0)
-    today.setHours(0, 0, 0, 0)
-
-    return expirationDate < today
+    return expirationDateValue < todayDateValue
 }

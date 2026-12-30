@@ -1,8 +1,42 @@
-import React, { useRef, useState, useCallback, useEffect } from 'react'
+import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react'
 import PropTypes from 'prop-types'
 import { formatFileSize } from '@/utilities'
 
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']
+
+// File types that are NEVER accepted, on every FileDropzone: anything that can run code on someone's
+// machine (executables, installers, scripts, macro-enabled Office files, web pages).
+// Use the `additionalDisallowedExtensions` prop to block more on a specific dropzone.
+const ALWAYS_DISALLOWED_EXTENSIONS = [
+    // the most common ones first (these are the ones shown in the hint under the drop zone)
+    '.exe', '.js', '.py', '.bat', '.sh', '.msi',
+    // Windows executables / installers / shortcuts
+    '.msp', '.com', '.scr', '.pif', '.cpl', '.dll', '.sys', '.lnk', '.reg', '.cmd', '.gadget',
+    // Scripts
+    '.jse', '.mjs', '.cjs', '.vbs', '.vbe', '.wsf', '.wsh', '.ps1', '.psm1', '.pyc', '.pyw',
+    '.bash', '.rb', '.pl', '.php', '.jsp', '.asp', '.aspx',
+    // Java / application packages / disk images
+    '.jar', '.apk', '.app', '.dmg', '.pkg', '.deb', '.rpm', '.appx', '.msix', '.iso',
+    // Macro-enabled Office files
+    '.docm', '.xlsm', '.pptm', '.dotm', '.xltm', '.potm',
+    // Web pages / applications that can run scripts
+    '.html', '.htm', '.xhtml', '.hta',
+]
+
+// ".EXE" / "exe" / " .exe " -> ".exe"
+function normalizeExtension(extension) {
+    const cleaned = String(extension).trim().toLowerCase()
+    if (!cleaned) return ''
+    return cleaned.startsWith('.') ? cleaned : `.${cleaned}`
+}
+
+// Last extension of a file name, e.g. "Invoice.PDF.EXE" -> ".exe".
+// Trailing dots/spaces are ignored because Windows ignores them too ("virus.exe." still runs as .exe).
+function getFileExtension(fileName) {
+    const cleaned = String(fileName).trim().replace(/[. ]+$/, '').toLowerCase()
+    const dotIndex = cleaned.lastIndexOf('.')
+    return dotIndex >= 0 ? cleaned.slice(dotIndex) : ''
+}
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '')
 const PASTE_MODIFIER = isMac ? '⌘' : 'Ctrl'
@@ -80,6 +114,7 @@ const FileDropzone = ({
     onFilesChange,
     onRemoveFile,
     accept = '*',
+    additionalDisallowedExtensions = [],
     multiple = true,
     maxFiles = 10,
     maxFileSize = 10 * 1024 * 1024, // 10MB default
@@ -124,6 +159,15 @@ const FileDropzone = ({
         if (accept === '*') return null
         return accept.split(',').map(ext => ext.trim().toLowerCase())
     }, [accept])
+
+    // Always-blocked extensions plus any extra ones from the prop (compared case-insensitively).
+    // Keyed on the joined string so passing a new array with the same contents on every render
+    // doesn't recompute.
+    const additionalKey = additionalDisallowedExtensions.map(normalizeExtension).filter(Boolean).join(',')
+    const disallowedSet = useMemo(
+        () => new Set([...ALWAYS_DISALLOWED_EXTENSIONS, ...(additionalKey ? additionalKey.split(',') : [])]),
+        [additionalKey]
+    )
 
     // Only advertise / handle image paste when images are an accepted type
     const acceptsImages = (() => {
@@ -173,6 +217,13 @@ const FileDropzone = ({
                 break
             }
 
+            // Blocked extensions (checked first so the user gets the clearest message)
+            const extension = getFileExtension(file.name)
+            if (disallowedSet.has(extension)) {
+                errors.push(`${file.name}: ${extension} files are not allowed`)
+                continue
+            }
+
             // Check file type
             if (!isFileTypeAccepted(file)) {
                 errors.push(`${file.name} is not an accepted file type`)
@@ -199,7 +250,7 @@ const FileDropzone = ({
         }
 
         return { validFiles, errors }
-    }, [files, maxFiles, maxFileSize, isFileTypeAccepted])
+    }, [files, maxFiles, maxFileSize, isFileTypeAccepted, disallowedSet])
 
     const handleFiles = useCallback((newFiles, source = 'select') => {
         if (disabled) return
@@ -653,6 +704,12 @@ FileDropzone.propTypes = {
     onFilesChange: PropTypes.func.isRequired,
     onRemoveFile: PropTypes.func,
     accept: PropTypes.string,
+    /**
+     * Extra extensions to block on top of the built-in list (executables, scripts, installers,
+     * macro files, web pages) that is always blocked, e.g. ['.zip', '.rar'].
+     * Case-insensitive; the leading dot is optional.
+     */
+    additionalDisallowedExtensions: PropTypes.arrayOf(PropTypes.string),
     multiple: PropTypes.bool,
     maxFiles: PropTypes.number,
     maxFileSize: PropTypes.number,

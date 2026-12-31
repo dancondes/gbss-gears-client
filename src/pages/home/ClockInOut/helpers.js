@@ -45,3 +45,19 @@ export function parseCustomDateTime(dateString) {
 
     return isNaN(date.getTime()) ? null : date
 }
+
+const MANILA_UTC_OFFSET = '+08:00'
+
+export function parseManilaDateTime(dateString) {
+    if (!dateString) return null
+
+    const match = dateString.match(/^(\d{4}-\d{2}-\d{2})T(\d{1,2}):(\d{2}):(\d{2})\s?(AM|PM)$/i)
+    if (!match) return null
+
+    const [, datePart, hoursRaw, minutes, seconds, period] = match
+    let hours = parseInt(hoursRaw, 10) % 12
+    if (period.toUpperCase() === 'PM') hours += 12
+
+    const date = new Date(`${datePart}T${String(hours).padStart(2, '0')}:${minutes}:${seconds}${MANILA_UTC_OFFSET}`)
+    return isNaN(date.getTime()) ? null : date
+}

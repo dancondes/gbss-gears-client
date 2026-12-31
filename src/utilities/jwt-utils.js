@@ -35,7 +35,7 @@ function getManilaDateParts(timestamp) {
     }
 }
 
-function getManilaTimestamp(timestamp) {
+export function getManilaTimestamp(timestamp) {
     const dateParts = getManilaDateParts(timestamp)
     return Date.UTC(
         dateParts.year,

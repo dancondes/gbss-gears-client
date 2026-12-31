@@ -3,7 +3,7 @@ import PageTemplate from '@/components/PageTemplate'
 import SectionHeader from './components/SectionHeader'
 import ClockButton from './components/ClockButton'
 import TimeDisplay from './components/TimeDisplay'
-import { formatTime, parseCustomDateTime } from './helpers'
+import { formatTime, parseManilaDateTime } from './helpers'
 import BreakRow from './components/BreakRow'
 import LunchColumn from './components/LunchColumn'
 import CombinedCheckoutButton from './components/CombinedCheckoutButton'
@@ -21,6 +21,7 @@ import OvertimeConfirmation from './components/OvertimeConfirmation'
 import useTabNavigation from '@/hooks/use-tab-navigation'
 import TeamStatus from './components/TeamStatus'
 import PropTypes from 'prop-types'
+import { getManilaTimestamp } from '@/utilities/jwt-utils'
 
 function PanelIcon({ open }) {
     return (
@@ -222,8 +223,8 @@ function ClockInOut() {
         if (!enableAlertForLunchBreak || !lunchOut || lunchIn) return
 
         const LUNCH_LIMIT_MINUTES = 55; // 55 minutes instead of 60 to give a 5-minute warning before the hour is up
-        const lunchOutDate = parseCustomDateTime(lunchOut)
-        const elapsedMs = lunchOutDate ? Date.now() - lunchOutDate.getTime() : null
+        const lunchOutDate = parseManilaDateTime(lunchOut)
+        const elapsedMs = lunchOutDate ? getManilaTimestamp(Date.now()) - getManilaTimestamp(lunchOutDate.getTime()) : null
         const remainingMs = LUNCH_LIMIT_MINUTES * 60 * 1000 - elapsedMs
 
         if (remainingMs <= 0) {

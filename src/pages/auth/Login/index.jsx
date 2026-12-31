@@ -20,6 +20,40 @@ const ClockIcon = (props) => (
     </svg>
 )
 
+// Running Philippine time. Lives in its own component so the 1-second tick only re-renders the clock,
+// not the whole login form.
+function LoginClock() {
+    const [now, setNow] = useState(() => new Date())
+
+    // Running timestamp — small, functional nod to what an attendance system is for
+    useEffect(function () {
+        const timer = setInterval(() => setNow(new Date()), 1000)
+        return () => clearInterval(timer)
+    }, [])
+
+    const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Manila' })
+    const dateString = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' })
+
+    // Phones: two centered lines (icon + PHT + time, then the date), so nothing wraps mid-phrase.
+    // sm and up: a single line with a dot between time and date.
+    return (
+        <div
+            className="mb-6 flex flex-col items-center gap-1 text-xs font-medium text-tertiary sm:flex-row sm:justify-center sm:gap-2"
+            title="Philippine Time (UTC+8)"
+        >
+            <span className="flex items-center gap-2 whitespace-nowrap">
+                <ClockIcon className="h-3.5 w-3.5 shrink-0" />
+                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-primary">
+                    PHT
+                </span>
+                <span className="tabular-nums">{timeString}</span>
+            </span>
+            <span className="hidden text-gray-300 sm:inline" aria-hidden="true">•</span>
+            <span className="whitespace-nowrap">{dateString}</span>
+        </div>
+    )
+}
+
 const brandItems = [
     { letter: 'GBSS' },
     { letter: 'Employee' },
@@ -43,7 +77,6 @@ function getLoginErrorMessage(error) {
 const Login = () => {
     const [formError, setFormError] = useState('')
     const [loading, setLoading] = useState(false)
-    const [now, setNow] = useState(new Date())
     const errorRef = useRef(null)
     // Set once a successful login triggers the page reload, so the form stays in its
     // "Signing in…" state instead of flickering back before the reload completes.
@@ -60,12 +93,6 @@ const Login = () => {
         },
         mode: 'onSubmit'
     })
-
-    // Running timestamp — small, functional nod to what an attendance system is for
-    useEffect(function () {
-        const timer = setInterval(() => setNow(new Date()), 1000)
-        return () => clearInterval(timer)
-    }, [])
 
     // Once an error is shown, move focus to it so screen reader users and
     // anyone scrolled away from the top of the form actually notice it.
@@ -125,9 +152,6 @@ const Login = () => {
         }
     }
 
-    const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Manila' })
-    const dateString = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' })
-
     return (
         <div className="flex min-h-screen flex-col bg-white">
             <DevelopmentBanner />
@@ -166,13 +190,8 @@ const Login = () => {
                                 </div>
 
                                 <div className="px-6 py-8 sm:px-10 sm:py-10">
-                                    {/* Running timestamp */}
-                                    <div className="mb-6 flex items-center justify-center gap-2 text-xs font-medium text-tertiary">
-                                        <ClockIcon className="h-3.5 w-3.5" />
-                                        <span className="tabular-nums">{timeString}</span>
-                                        <span className="text-gray-300">•</span>
-                                        <span>{dateString}</span>
-                                    </div>
+                                    {/* Running timestamp (Philippine time) */}
+                                    <LoginClock />
 
                                     {/* Form Header */}
                                     <div className="mb-8 text-center">
